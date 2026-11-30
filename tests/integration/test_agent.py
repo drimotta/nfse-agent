@@ -419,3 +419,42 @@ class AgentTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SilentConnectionTest(unittest.TestCase):
+    """Browsers open connections ahead of time and may send nothing on them.
+    Such a connection must neither hold up other requests nor keep the
+    agent from stopping."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.port = free_port()
+        self.agent = subprocess.Popen(
+            [AGENT, "--origin", ORIGIN, "--port", str(self.port), "--module", "/nonexistent.so",
+             "--data-dir", os.path.join(self.dir, "data"), "--language", "en-US"],
+            stderr=subprocess.DEVNULL)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=0.1).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        self.silent = socket.create_connection(("127.0.0.1", self.port))
+        time.sleep(0.2)
+
+    def tearDown(self):
+        self.silent.close()
+        if self.agent.poll() is None:
+            self.agent.kill()
+            self.agent.wait()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_other_requests_are_still_answered(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request("GET", "/v1/status", headers={"Origin": ORIGIN})
+        self.assertEqual(conn.getresponse().status, 200)
+        conn.close()
+
+    def test_a_signal_stops_the_agent_promptly(self):
+        self.agent.terminate()
+        self.assertEqual(self.agent.wait(timeout=5), 0)

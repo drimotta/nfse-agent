@@ -2,13 +2,18 @@
 #include "server.h"
 
 #include "civetweb.h"
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+/* Several threads accept connections, so a browser's idle, pre-opened
+ * connection can't hold up the others; one request at a time is handled,
+ * since there is one card and one journal. */
 struct server {
     struct mg_context *ctx;
     const agent_config *cfg;
+    pthread_mutex_t lock;
 };
 
 static int send_response(struct mg_connection *conn, const agent_response *r) {
@@ -46,7 +51,7 @@ static char *read_body(struct mg_connection *conn, const struct mg_request_info 
 }
 
 static int handle(struct mg_connection *conn, void *data) {
-    const server *s = data;
+    server *s = data;
     const struct mg_request_info *ri = mg_get_request_info(conn);
     agent_header headers[64];
     size_t count = 0;
@@ -58,7 +63,9 @@ static int handle(struct mg_connection *conn, void *data) {
     agent_request req = {ri->request_method, ri->local_uri ? ri->local_uri : "/", headers, count,
                          body, too_large ? AGENT_MAX_BODY + 1 : len};
     agent_response resp;
+    pthread_mutex_lock(&s->lock);
     agent_handle(s->cfg, &req, &resp);
+    pthread_mutex_unlock(&s->lock);
     int status = send_response(conn, &resp);
     agent_response_free(&resp);
     free(body);
@@ -76,9 +83,10 @@ server *server_start(const agent_config *cfg) {
     server *s = calloc(1, sizeof *s);
     if (!s) return NULL;
     s->cfg = cfg;
+    pthread_mutex_init(&s->lock, NULL);
     char ports[32];
     snprintf(ports, sizeof ports, "127.0.0.1:%d", cfg->port);
-    const char *options[] = {"listening_ports", ports, "num_threads", "1", "request_timeout_ms", "300000",
+    const char *options[] = {"listening_ports", ports, "num_threads", "4", "request_timeout_ms", "30000",
                              "enable_keep_alive", "no", "max_request_size", "16384", NULL};
     struct mg_callbacks callbacks = {0};
     callbacks.log_message = log_message;
@@ -86,6 +94,7 @@ server *server_start(const agent_config *cfg) {
     s->ctx = mg_start(&callbacks, s, options);
     if (!s->ctx) {
         fprintf(stderr, "nfse-agent: cannot listen on %s\n", ports);
+        pthread_mutex_destroy(&s->lock);
         free(s);
         return NULL;
     }
@@ -97,5 +106,6 @@ void server_stop(server *s) {
     if (!s) return;
     mg_stop(s->ctx);
     mg_exit_library();
+    pthread_mutex_destroy(&s->lock);
     free(s);
 }

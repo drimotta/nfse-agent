@@ -5,6 +5,7 @@
 #ifndef UI_H
 #define UI_H
 
+#include <signal.h>
 #include <stddef.h>
 
 typedef struct {
@@ -18,6 +19,11 @@ typedef struct {
 typedef struct {
     const char *allow, *deny, *sign, *cancel, *pin, *certificate, *expires;
 } ui_words;
+
+/* Runs the dialogs' loop on the main thread until SIGINT or SIGTERM, which
+ * the caller has blocked. The dialogs are asked for from the server's
+ * thread; each implementation hands them to the main thread and waits. */
+void ui_main(const sigset_t *stop);
 
 /* Asks a yes/no question. 1 = yes, 0 = no or closed. */
 int ui_confirm(const ui_words *w, const char *title, const char *detail);

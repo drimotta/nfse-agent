@@ -483,7 +483,7 @@ static cJSON *own_entry(const ctx *c, const char *dps_id) {
 }
 
 /* Settles a DPS whose outcome is not known: looks it up, and when the RFB
- * has no NFS-e for it, sends the same signed bytes once more. */
+ * has no NFS-e for it, sends the same signed bytes again. Never a new DPS. */
 static void settle(ctx *c) {
     cJSON *body = parse_body(c);
     const char *dps_id = str(body, "dps_id");
@@ -527,12 +527,10 @@ static void settle(ctx *c) {
             nfse_error(c, code, cJSON_Duplicate(nfse, 1));
         }
         cJSON_Delete(nfse);
-    } else if (code == NFSE_OK && !cJSON_IsTrue(cJSON_GetObjectItem(entry, "resent"))) {
-        cJSON_AddBoolToObject(entry, "resent", 1);
-        journal_put(c->cfg->journal_dir, entry);
-        submit(c, s, entry);
     } else if (code == NFSE_OK) {
-        reply_entry(c, entry, NULL);
+        /* The RFB has no NFS-e for it: send the same signed bytes again.
+         * The DPS id is in them, so the RFB can never issue it twice. */
+        submit(c, s, entry);
     } else {
         nfse_error(c, code, cJSON_Duplicate(found, 1));
     }

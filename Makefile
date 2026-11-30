@@ -17,7 +17,7 @@ NFSE_LIB ?= $(NFSE_DIR)/target/debug
 INCLUDES := -I$(NFSE_DIR)/nfse-ffi/include -Ivendor/cjson -Ivendor/civetweb
 NFSE_LIBS := -L$(NFSE_LIB) -lnfse -Wl,-rpath,$(abspath $(NFSE_LIB))
 # civetweb as an HTTP server only: no TLS, files, CGI or scripting.
-CIVETWEB_FLAGS := -DNO_SSL -DNO_CGI -DNO_FILES -DNO_CACHING -DUSE_IPV6=0 -Wno-unused-parameter -Wno-error
+CIVETWEB_FLAGS := -DNO_SSL -DNO_CGI -DNO_FILES -DNO_CACHING -DUSE_IPV6=0 -w
 VENDOR_SRC := vendor/cjson/cJSON.c
 CORE := src/agent.c src/journal.c src/messages.c src/pairing.c $(VENDOR_SRC)
 SERVER := src/main.c src/server.c vendor/civetweb/civetweb.c

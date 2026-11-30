@@ -48,12 +48,20 @@ static void log_dialog(const char *kind, const char *title, const char *detail, 
     if (!path) return;
     FILE *f = fopen(path, "a");
     if (!f) return;
-    fprintf(f, "%s\t%s\t%s\t", kind, title, detail ? detail : "");
+    fprintf(f, "%s\t%s\t", kind, title);
+    /* One line per dialog: the detail's line breaks are written as \n. */
+    for (const char *p = detail ? detail : ""; *p; p++) *p == '\n' ? fputs("\\n", f) : fputc(*p, f);
+    fputc('\t', f);
     for (size_t i = 0; i < count; i++)
         fprintf(f, "%s%s%s|%s|%s|%s", i ? "; " : "", i == preselected ? "*" : "", certs[i].holder,
                 certs[i].document, certs[i].not_after, certs[i].token);
     fprintf(f, "\n");
     fclose(f);
+}
+
+void ui_main(const sigset_t *stop) {
+    int sig;
+    sigwait(stop, &sig);
 }
 
 int ui_confirm(const ui_words *w, const char *title, const char *detail) {

@@ -113,6 +113,13 @@ static cJSON *nfse_session_call(int32_t (*f)(nfse_session *, const char *, char 
     return parsed(response);
 }
 
+/* Clears a secret. explicit_bzero is not on macOS; writing through a
+ * volatile pointer keeps the compiler from dropping the stores. */
+static void wipe(void *p, size_t n) {
+    volatile unsigned char *b = p;
+    while (n--) *b++ = 0;
+}
+
 static const char *str(const cJSON *object, const char *key) {
     return cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(object, key));
 }
@@ -264,20 +271,20 @@ static nfse_session *open_with_user(ctx *c, const char *title, const char *detai
     cJSON *open = cJSON_CreateObject();
     cJSON_AddStringToObject(open, "module", c->cfg->module);
     cJSON_AddStringToObject(open, "pin", pin);
-    explicit_bzero(pin, sizeof pin);
+    wipe(pin, sizeof pin);
     cJSON_AddStringToObject(open, "token_label", certs[chosen].token);
     cJSON_AddStringToObject(open, "key_id", ids[chosen]);
     if (cnpj) cJSON_AddStringToObject(open, "cnpj", cnpj);
     char *text = cJSON_PrintUnformatted(open);
     /* The PIN is in the request: wipe every copy as soon as it is used. */
-    explicit_bzero(cJSON_GetStringValue(cJSON_GetObjectItem(open, "pin")),
+    wipe(cJSON_GetStringValue(cJSON_GetObjectItem(open, "pin")),
                    strlen(cJSON_GetStringValue(cJSON_GetObjectItem(open, "pin"))));
     cJSON_Delete(open);
     cJSON_Delete(list);
     nfse_session *s = NULL;
     char *response = NULL;
     code = nfse_session_open(text, &s, &response);
-    explicit_bzero(text, strlen(text));
+    wipe(text, strlen(text));
     free(text);
     cJSON *result = parsed(response);
     if (code != NFSE_OK) {

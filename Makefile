@@ -2,6 +2,7 @@
 # make test    unit tests under ASan and UBSan, then the integration tests
 #              (a SoftHSM token and a local mTLS server standing in for the RFB)
 # make agent   the agent with the platform's dialogs (Cocoa on macOS, GTK 4)
+# make quit-test  the real agent quits on Ctrl-C and SIGTERM (desktop session)
 CC ?= cc
 CFLAGS ?= -Wall -Wextra -Werror -std=c11 -g -D_POSIX_C_SOURCE=200809L
 BUILD ?= build
@@ -24,7 +25,7 @@ SERVER := src/main.c src/server.c vendor/civetweb/civetweb.c
 SAN ?= -fsanitize=address,undefined -fno-omit-frame-pointer
 LIBS := $(NFSE_LIBS) -lpthread -ldl
 
-.PHONY: test unit integration nfse agent clean
+.PHONY: test unit integration nfse agent quit-test clean
 test: unit integration
 
 nfse:
@@ -68,6 +69,10 @@ UI_LIBS := $(shell pkg-config --libs gtk4)
 endif
 
 agent: $(BUILD)/nfse-agent
+
+# The real agent quits on Ctrl-C and SIGTERM (needs a desktop session).
+quit-test: $(BUILD)/nfse-agent
+	AGENT_BIN=$(abspath $(BUILD)/nfse-agent) python3 -m unittest -v tests/integration/test_quit.py
 
 $(BUILD)/nfse-agent: $(CORE) $(SERVER) $(UI_SRC) src/*.h
 	@mkdir -p $(BUILD)

@@ -27,7 +27,12 @@ static void bring_to_front(NSAlert *alert) {
     [alert.window orderFrontRegardless];
 }
 
-static void stop_on(int sig) {
+/* The signal sources live as long as the app: under ARC a local one is
+ * released when stop_on returns, and its handler never runs (Ctrl-C and
+ * SIGTERM were ignored). */
+static dispatch_source_t stop_sources[2];
+
+static void stop_on(size_t slot, int sig) {
     signal(sig, SIG_IGN);
     dispatch_source_t source = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, (uintptr_t)sig, 0,
                                                       dispatch_get_main_queue());
@@ -39,14 +44,15 @@ static void stop_on(int sig) {
                atStart:YES];
     });
     dispatch_resume(source);
+    stop_sources[slot] = source;
 }
 
 void ui_main(const sigset_t *stop) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
-        stop_on(SIGINT);
-        stop_on(SIGTERM);
+        stop_on(0, SIGINT);
+        stop_on(1, SIGTERM);
         pthread_sigmask(SIG_UNBLOCK, stop, NULL);
         [NSApp run];
     }

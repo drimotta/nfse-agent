@@ -13,6 +13,20 @@ static NSString *text(const char *s) {
     return s ? [NSString stringWithUTF8String:s] : @"";
 }
 
+/* Brings an alert in front of the browser. An accessory app started from a
+ * terminal is not made active by activateIgnoringOtherApps on recent
+ * macOS, so the alert would open behind the page that asked for it. */
+static void bring_to_front(NSAlert *alert) {
+    [alert layout];
+    alert.window.level = NSModalPanelWindowLevel;
+    if (@available(macOS 14.0, *)) {
+        [NSApp activate];
+    } else {
+        [NSApp activateIgnoringOtherApps:YES];
+    }
+    [alert.window orderFrontRegardless];
+}
+
 static void stop_on(int sig) {
     signal(sig, SIG_IGN);
     dispatch_source_t source = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, (uintptr_t)sig, 0,
@@ -47,7 +61,7 @@ int ui_confirm(const ui_words *w, const char *title, const char *detail) {
           alert.informativeText = text(detail);
           [alert addButtonWithTitle:text(w->allow)];
           [alert addButtonWithTitle:text(w->deny)];
-          [NSApp activateIgnoringOtherApps:YES];
+          bring_to_front(alert);
           result = [alert runModal] == NSAlertFirstButtonReturn;
       }
     });
@@ -82,7 +96,7 @@ int ui_pick_certificate(const ui_words *w, const char *title, const char *detail
           [alert addButtonWithTitle:text(w->cancel)];
           [alert layout];
           alert.window.initialFirstResponder = field;
-          [NSApp activateIgnoringOtherApps:YES];
+          bring_to_front(alert);
           if ([alert runModal] != NSAlertFirstButtonReturn) return;
 
           const char *typed = field.stringValue.UTF8String;

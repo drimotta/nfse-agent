@@ -184,6 +184,10 @@ class Rfb(http.server.BaseHTTPRequestHandler):
                 "aliquotas": {"01.01.01.001": [{"Incidencia": "SIM", "Aliq": 5.0, "DtIni": "2023-01-02T00:00:00",
                                                 "DtFim": None}]},
                 "mensagem": "Alíquotas recuperadas com sucesso."}).encode())
+        elif self.path == "/parametrizacao/3106200/convenio":
+            self._send(200, "application/json", json.dumps({
+                "parametrosConvenio": {"aderenteAmbienteNacional": 1, "aderenteEmissorNacional": 1},
+                "mensagem": "ok"}).encode())
         elif self.path.startswith("/parametrizacao/"):
             self._send(404, "application/json", json.dumps({"aliquotas": None, "mensagem": "Sem alíquota."}).encode())
         else:
@@ -358,6 +362,19 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(status, 200, body)
         self.assertFalse(body["found"])
         self.assertEqual(body["message"], "Sem alíquota.")
+
+    def test_finds_a_municipality_s_codes_with_one_pin(self):
+        self.ui(f"pick=default;pin={PIN}")
+        status, body = self.call("POST", "/v1/municipal_codes",
+                                 {"environment": "staging", "cnpj": CNPJ, "municipality": "3106200",
+                                  "c_trib_nac": "010101", "date": "2026-12-01"}, token=self.token)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["agreement"], {"aderenteAmbienteNacional": 1, "aderenteEmissorNacional": 1})
+        self.assertEqual([(c["code"], c["rate"]) for c in body["codes"]], [("001", 5.0)])
+        [(kind, title, detail, certs)] = self.dialogs()
+        self.assertEqual((kind, title), ("pick", "Find municipal service codes"))
+        self.assertIn("01.01.01", detail)
+        self.assertIn("3106200", detail)
 
     def test_issue_signs_submits_journals_and_fetches_the_pdf(self):
         self.ui(f"pick=default;pin={PIN}")

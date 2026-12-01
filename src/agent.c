@@ -596,6 +596,38 @@ static void municipal_rate(ctx *c) {
     reply(c, 200, resp);
 }
 
+/* The codes a municipality has under a cTribNac on a date, with their
+ * rates, and its convênio: libnfse scans ADN's municipal parameters in one
+ * session, so one PIN. Nothing is signed. */
+static void municipal_codes(ctx *c) {
+    cJSON *body = parse_body(c);
+    const char *environment = str(body, "environment"), *municipality = str(body, "municipality");
+    const char *nac = str(body, "c_trib_nac"), *date = str(body, "date");
+    if (!environment || (strcmp(environment, "staging") != 0 && strcmp(environment, "production") != 0) ||
+        !all_digits(municipality, 7) || !all_digits(nac, 6) || !iso_date(date)) {
+        cJSON_Delete(body);
+        return error(c, 400, "input",
+                     "environment, a 7-digit municipality, a 6-digit c_trib_nac and a YYYY-MM-DD date are required");
+    }
+    const messages *m = c->cfg->messages;
+    char service[16], detail[DETAIL_SIZE];
+    snprintf(service, sizeof service, "%.2s.%.2s.%.2s", nac, nac + 2, nac + 4);
+    snprintf(detail, sizeof detail, m->codes_detail, service, municipality, date, m->production, c->origin);
+    nfse_session *s = open_with_user(c, m->codes_title, detail, str(body, "cnpj"));
+    if (!s) return cJSON_Delete(body);
+    cJSON *req = connection(c->cfg, environment);
+    cJSON_AddStringToObject(req, "municipality", municipality);
+    cJSON_AddStringToObject(req, "c_trib_nac", nac);
+    cJSON_AddStringToObject(req, "date", date);
+    cJSON_Delete(body);
+    int code;
+    cJSON *resp = nfse_session_call(nfse_municipal_codes, s, req, &code);
+    nfse_session_close(s);
+    cJSON_Delete(req);
+    if (code != NFSE_OK) return nfse_error(c, code, resp);
+    reply(c, 200, resp);
+}
+
 static void journal(ctx *c) {
     cJSON *all = journal_list(c->cfg->journal_dir);
     cJSON *entries = cJSON_CreateArray();
@@ -646,6 +678,7 @@ void agent_handle(const agent_config *cfg, const agent_request *req, agent_respo
         {"/v1/journal", "GET", 0, 1, journal},
         {"/v1/journal/", "DELETE", 1, 1, forget},
         {"/v1/municipal_rate", "POST", 0, 1, municipal_rate},
+        {"/v1/municipal_codes", "POST", 0, 1, municipal_codes},
     };
     for (size_t i = 0; i < sizeof routes / sizeof routes[0]; i++) {
         size_t len = strlen(routes[i].path);

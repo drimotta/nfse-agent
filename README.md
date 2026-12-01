@@ -40,6 +40,7 @@ Paired requests send `Authorization: Bearer <token>`.
 | `POST /v1/issue` | `{"environment", "unsigned_xml"}` | `{"dps_id", "signed_xml", "chave_acesso", "nfse_xml", "pdf_b64"}` |
 | `POST /v1/settle` | `{"dps_id"}` | as `issue` |
 | `POST /v1/municipal_rate` | `{"environment", "municipality", "c_trib_nac", "c_trib_mun", "date", "cnpj"?}` | `{"service", "found", "incidence", "rate", "valid_from", "valid_to", "message"}`: ADN's municipal parameters for that code (`found` false when the municipality has no such code) |
+| `POST /v1/municipal_codes` | `{"environment", "municipality", "c_trib_nac", "date", "cnpj"?}` | `{"agreement", "codes": [{"code", "service", "incidence", "rate", "valid_from", "valid_to"}]}`: the municipal codes (cTribMun) under that cTribNac, found by asking ADN for 001 and on, and the municipality's convênio, with one PIN |
 | `GET /v1/journal` | | `{"entries": [{"dps_id", "environment", "status", "signed_xml", ...}]}` |
 | `DELETE /v1/journal/<dps_id>` | | 204 |
 

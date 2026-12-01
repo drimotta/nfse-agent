@@ -19,6 +19,9 @@ static const messages catalogue[] = {
         .rate_title = "Consultar código de tributação municipal",
         .rate_detail = "Consultar no ADN (%4$s) se o município %2$s tem o serviço %1$s em %3$s, e a alíquota do "
                        "ISSQN.\n\nPedido por %5$s.",
+        .codes_title = "Buscar códigos de tributação municipal",
+        .codes_detail = "Buscar no ADN (%4$s) os códigos que o município %2$s tem sob o serviço %1$s em %3$s, com a "
+                        "alíquota do ISSQN de cada um.\n\nPedido por %5$s.",
         .staging = "produção restrita",
         .production = "produção",
     },
@@ -38,6 +41,9 @@ static const messages catalogue[] = {
         .rate_title = "Check municipal service code",
         .rate_detail = "Ask ADN (%4$s) whether municipality %2$s has service %1$s on %3$s, and its ISSQN rate.\n\n"
                        "Requested by %5$s.",
+        .codes_title = "Find municipal service codes",
+        .codes_detail = "Ask ADN (%4$s) for the codes municipality %2$s has under service %1$s on %3$s, with the "
+                        "ISSQN rate of each.\n\nRequested by %5$s.",
         .staging = "staging",
         .production = "production",
     },

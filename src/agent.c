@@ -577,8 +577,9 @@ static void municipal_rate(ctx *c) {
     const messages *m = c->cfg->messages;
     char service[16], detail[DETAIL_SIZE];
     snprintf(service, sizeof service, "%.2s.%.2s.%.2s.%s", nac, nac + 2, nac + 4, mun);
-    snprintf(detail, sizeof detail, m->rate_detail, service, municipality, date, environment_name(m, environment),
-             c->origin);
+    /* libnfse reads the municipal parameters from production ADN in both
+     * environments, so the dialog names production. */
+    snprintf(detail, sizeof detail, m->rate_detail, service, municipality, date, m->production, c->origin);
     nfse_session *s = open_with_user(c, m->rate_title, detail, str(body, "cnpj"));
     if (!s) return cJSON_Delete(body);
     cJSON *req = connection(c->cfg, environment);

@@ -39,6 +39,7 @@ Paired requests send `Authorization: Bearer <token>`.
 | `POST /v1/login` | `{"challenge_b64", "cnpj"?}` | `{"signature_b64", "certificate_b64", "algorithm", "prefix"}` |
 | `POST /v1/issue` | `{"environment", "unsigned_xml"}` | `{"dps_id", "signed_xml", "chave_acesso", "nfse_xml", "pdf_b64"}` |
 | `POST /v1/settle` | `{"dps_id"}` | as `issue` |
+| `POST /v1/municipal_rate` | `{"environment", "municipality", "c_trib_nac", "c_trib_mun", "date", "cnpj"?}` | `{"service", "found", "incidence", "rate", "valid_from", "valid_to", "message"}`: ADN's municipal parameters for that code (`found` false when the municipality has no such code) |
 | `GET /v1/journal` | | `{"entries": [{"dps_id", "environment", "status", "signed_xml", ...}]}` |
 | `DELETE /v1/journal/<dps_id>` | | 204 |
 

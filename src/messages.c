@@ -16,6 +16,9 @@ static const messages catalogue[] = {
                         "Pedido por %s.",
         .settle_title = "Consultar NFS-e",
         .settle_detail = "Consultar na Receita o resultado da DPS %s, pedido por %s.",
+        .rate_title = "Consultar código de tributação municipal",
+        .rate_detail = "Consultar no ADN (%4$s) se o município %2$s tem o serviço %1$s em %3$s, e a alíquota do "
+                       "ISSQN.\n\nPedido por %5$s.",
         .staging = "produção restrita",
         .production = "produção",
     },
@@ -32,6 +35,9 @@ static const messages catalogue[] = {
                         "Requested by %s.",
         .settle_title = "Look up NFS-e",
         .settle_detail = "Ask the RFB what became of DPS %s, requested by %s.",
+        .rate_title = "Check municipal service code",
+        .rate_detail = "Ask ADN (%4$s) whether municipality %2$s has service %1$s on %3$s, and its ISSQN rate.\n\n"
+                       "Requested by %5$s.",
         .staging = "staging",
         .production = "production",
     },

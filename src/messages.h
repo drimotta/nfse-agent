@@ -18,6 +18,8 @@ typedef struct {
     const char *issue_detail;
     const char *settle_title;
     const char *settle_detail; /* dps id, origin */
+    const char *rate_title;
+    const char *rate_detail; /* service (II.SS.DD.CCC), municipality, date, environment, origin */
     const char *staging, *production;
 } messages;
 

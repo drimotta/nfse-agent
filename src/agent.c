@@ -546,6 +546,55 @@ static void settle(ctx *c) {
     cJSON_Delete(entry);
 }
 
+static int all_digits(const char *text, size_t n) {
+    if (!text || strlen(text) != n) return 0;
+    for (size_t i = 0; i < n; i++)
+        if (text[i] < '0' || text[i] > '9') return 0;
+    return 1;
+}
+
+static int iso_date(const char *text) {
+    if (!text || strlen(text) != 10 || text[4] != '-' || text[7] != '-') return 0;
+    for (size_t i = 0; i < 10; i++)
+        if (i != 4 && i != 7 && (text[i] < '0' || text[i] > '9')) return 0;
+    return 1;
+}
+
+/* Whether a municipality has a service code (cTribNac + cTribMun) on a
+ * date, and its ISSQN rate: ADN's municipal parameters, which answer only
+ * over mutual TLS, hence the card. Nothing is signed. */
+static void municipal_rate(ctx *c) {
+    cJSON *body = parse_body(c);
+    const char *environment = str(body, "environment"), *municipality = str(body, "municipality");
+    const char *nac = str(body, "c_trib_nac"), *mun = str(body, "c_trib_mun"), *date = str(body, "date");
+    if (!environment || (strcmp(environment, "staging") != 0 && strcmp(environment, "production") != 0) ||
+        !all_digits(municipality, 7) || !all_digits(nac, 6) || !all_digits(mun, 3) || !iso_date(date)) {
+        cJSON_Delete(body);
+        return error(c, 400, "input",
+                     "environment, a 7-digit municipality, a 6-digit c_trib_nac, a 3-digit c_trib_mun and a "
+                     "YYYY-MM-DD date are required");
+    }
+    const messages *m = c->cfg->messages;
+    char service[16], detail[DETAIL_SIZE];
+    snprintf(service, sizeof service, "%.2s.%.2s.%.2s.%s", nac, nac + 2, nac + 4, mun);
+    snprintf(detail, sizeof detail, m->rate_detail, service, municipality, date, environment_name(m, environment),
+             c->origin);
+    nfse_session *s = open_with_user(c, m->rate_title, detail, str(body, "cnpj"));
+    if (!s) return cJSON_Delete(body);
+    cJSON *req = connection(c->cfg, environment);
+    cJSON_AddStringToObject(req, "municipality", municipality);
+    cJSON_AddStringToObject(req, "c_trib_nac", nac);
+    cJSON_AddStringToObject(req, "c_trib_mun", mun);
+    cJSON_AddStringToObject(req, "date", date);
+    cJSON_Delete(body);
+    int code;
+    cJSON *resp = nfse_session_call(nfse_municipal_rate, s, req, &code);
+    nfse_session_close(s);
+    cJSON_Delete(req);
+    if (code != NFSE_OK) return nfse_error(c, code, resp);
+    reply(c, 200, resp);
+}
+
 static void journal(ctx *c) {
     cJSON *all = journal_list(c->cfg->journal_dir);
     cJSON *entries = cJSON_CreateArray();
@@ -595,6 +644,7 @@ void agent_handle(const agent_config *cfg, const agent_request *req, agent_respo
         {"/v1/settle", "POST", 0, 1, settle},
         {"/v1/journal", "GET", 0, 1, journal},
         {"/v1/journal/", "DELETE", 1, 1, forget},
+        {"/v1/municipal_rate", "POST", 0, 1, municipal_rate},
     };
     for (size_t i = 0; i < sizeof routes / sizeof routes[0]; i++) {
         size_t len = strlen(routes[i].path);

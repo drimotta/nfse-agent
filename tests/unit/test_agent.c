@@ -150,7 +150,8 @@ static void pairing_needs_the_user_to_allow_it(void) {
 static void card_endpoints_need_the_pairing_token(void) {
     setup();
     const char *paths[][2] = {{"GET", "/v1/certificates"}, {"POST", "/v1/login"},  {"POST", "/v1/issue"},
-                              {"POST", "/v1/settle"},      {"GET", "/v1/journal"}, {"DELETE", "/v1/journal/x"}};
+                              {"POST", "/v1/settle"},      {"GET", "/v1/journal"}, {"DELETE", "/v1/journal/x"},
+                              {"POST", "/v1/municipal_rate"}};
     for (size_t i = 0; i < sizeof paths / sizeof paths[0]; i++) {
         result r = call(paths[i][0], paths[i][1], ORIGIN, NULL, "{}");
         CHECK(r.r.status == 401);
@@ -193,6 +194,11 @@ static void bad_bodies_are_refused_before_any_dialog(void) {
         {"/v1/issue", "{\"environment\":\"staging\"}"},
         {"/v1/issue", "{\"environment\":\"staging\",\"unsigned_xml\":\"<DPS/>\"}"},
         {"/v1/settle", "{}"},
+        {"/v1/municipal_rate", "{}"},
+        {"/v1/municipal_rate", "{\"environment\":\"staging\",\"municipality\":\"3106200\",\"c_trib_nac\":\"010101\","
+                               "\"c_trib_mun\":\"1\",\"date\":\"2026-12-01\"}"},
+        {"/v1/municipal_rate", "{\"environment\":\"staging\",\"municipality\":\"3106200\",\"c_trib_nac\":\"010101\","
+                               "\"c_trib_mun\":\"001\",\"date\":\"01/12/2026\"}"},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         result r = call("POST", cases[i][0], ORIGIN, token, cases[i][1]);

@@ -179,6 +179,13 @@ class Rfb(http.server.BaseHTTPRequestHandler):
             self._send(200, "application/json", json.dumps({"nfseXmlGZipB64": gz("<NFSe>K1</NFSe>")}).encode())
         elif self.path == "/danfse/K1":
             self._send(200, "application/pdf", b"%PDF-1.4 test")
+        elif self.path == "/parametrizacao/3106200/01.01.01.001/2026-12-01/aliquota":
+            self._send(200, "application/json", json.dumps({
+                "aliquotas": {"01.01.01.001": [{"Incidencia": "SIM", "Aliq": 5.0, "DtIni": "2023-01-02T00:00:00",
+                                                "DtFim": None}]},
+                "mensagem": "Alíquotas recuperadas com sucesso."}).encode())
+        elif self.path.startswith("/parametrizacao/"):
+            self._send(404, "application/json", json.dumps({"aliquotas": None, "mensagem": "Sem alíquota."}).encode())
         else:
             self._send(404, "text/plain", b"")
 
@@ -325,6 +332,32 @@ class AgentTest(unittest.TestCase):
                                  token=self.token)
         self.assertEqual(status, 409, body)
         self.assertEqual(body["error"]["code"], "cancelled")
+
+    def rate(self, c_trib_mun):
+        return self.call("POST", "/v1/municipal_rate",
+                         {"environment": "staging", "cnpj": CNPJ, "municipality": "3106200", "c_trib_nac": "010101",
+                          "c_trib_mun": c_trib_mun, "date": "2026-12-01"}, token=self.token)
+
+    def test_checks_a_municipal_service_code_with_the_card(self):
+        self.ui(f"pick=default;pin={PIN}")
+        status, body = self.rate("001")
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body, {"service": "01.01.01.001", "found": True, "incidence": "SIM", "rate": 5.0,
+                                "valid_from": "2023-01-02", "valid_to": None,
+                                "message": "Alíquotas recuperadas com sucesso."})
+        [(kind, title, detail, certs)] = self.dialogs()
+        self.assertEqual((kind, title), ("pick", "Check municipal service code"))
+        self.assertIn("01.01.01.001", detail)
+        self.assertIn("3106200", detail)
+        self.assertIn(ORIGIN, detail)
+        self.assertIn("*EMPRESA TESTE|", certs)
+
+    def test_a_code_the_municipality_does_not_have(self):
+        self.ui(f"pick=default;pin={PIN}")
+        status, body = self.rate("009")
+        self.assertEqual(status, 200, body)
+        self.assertFalse(body["found"])
+        self.assertEqual(body["message"], "Sem alíquota.")
 
     def test_issue_signs_submits_journals_and_fetches_the_pdf(self):
         self.ui(f"pick=default;pin={PIN}")
